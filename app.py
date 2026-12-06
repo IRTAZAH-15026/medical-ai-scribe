@@ -246,6 +246,7 @@ if 'reports' in st.session_state:
         st.markdown("**📄 Human-Readable Reports**")
         st.caption("Exports SOAP Note, Prior Auth, and Patient Summary as a formatted PDF.")
         def create_medical_pdf(reports_data):
+            import io
             pdf = FPDF()
             pdf.add_page()
             pdf.set_font("Arial", style='B', size=16)
@@ -261,10 +262,11 @@ if 'reports' in st.session_state:
                 pdf.set_font("Arial", size=11)
                 pdf.multi_cell(0, 6, txt=content.encode('ascii', 'ignore').decode('ascii'))
                 pdf.ln(5)
-            return bytes(pdf.output())
-
-        pdf_bytes = create_medical_pdf(reports)
-        st.download_button(label="📥 Download All Reports as PDF", data=pdf_bytes, file_name=f"Medical_Report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf", mime="application/pdf", type="primary")
+            
+            # Fix: Use BytesIO buffer to get proper bytes output
+            buffer = io.BytesIO()
+            pdf.output(buffer)
+            return buffer.getvalue()
 
 # ==========================================
 # PROFESSIONAL FOOTER & DISCLAIMER
