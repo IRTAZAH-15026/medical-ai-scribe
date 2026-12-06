@@ -157,6 +157,8 @@ demo_files = {
     "Case 1: General (Fever & Nausea)": "test_cases/case1_general_fever.mp3",
     "Case 2: Cardiology (Chest Pain)": "test_cases/case2_cardiology_chest_pain.mp3",
     "Case 3: Neurology (Migraine)": "test_cases/case3_neurology_migraine.mp3",
+    "Case 4: Orthopedics (Back Pain)": "test_cases/case4_orthopedics_back_pain.mp3",
+    "Case 5: Allergy (Rash)": "test_cases/case5_pediatrics_allergy.mp3"
 }
 
 selected_demo = st.selectbox("Select a pre-recorded scenario:", ["None"] + list(demo_files.keys()))
