@@ -1,158 +1,38 @@
 import streamlit as st
 import json
 import os
+import re
 from dotenv import load_dotenv
 from groq import Groq
 from faster_whisper import WhisperModel
 from fpdf import FPDF
 from datetime import datetime
 
-# ==========================================
-# 1. PAGE CONFIGURATION & CUSTOM CSS
-# ==========================================
-st.set_page_config(
-    page_title="MedScribe | AI Medical Scribe",
-    page_icon="🩺",
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
-
-# Custom CSS for Professional Look
-st.markdown("""
-    <style>
-        /* Global Styles */
-        .stApp { background-color: #f8f9fa; }
-        
-        /* Typography */
-        h1 { color: #005f73; font-family: 'Helvetica Neue', sans-serif; font-weight: 700; letter-spacing: -0.5px; }
-        h2, h3 { color: #0a9396; font-family: 'Helvetica Neue', sans-serif; font-weight: 600; }
-        p, li { color: #4a5568; line-height: 1.6; }
-        
-        /* Header Styling */
-        .header-container { 
-            display: flex; 
-            align-items: center; 
-            padding: 20px 0; 
-            border-bottom: 1px solid #e2e8f0; 
-            margin-bottom: 30px;
-        }
-        
-        /* Feature Cards */
-        .feature-card {
-            background: white;
-            padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            border-left: 4px solid #0a9396;
-            height: 100%;
-            transition: transform 0.2s;
-        }
-        .feature-card:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
-        .feature-card h3 { margin-top: 0; color: #005f73; font-size: 1.1rem; }
-        .feature-card p { margin-bottom: 0; font-size: 0.9rem; color: #718096; }
-        
-        /* Buttons */
-        .stButton>button { 
-            background: linear-gradient(135deg, #0a9396 0%, #005f73 100%) !important; 
-            color: white !important; 
-            border-radius: 8px !important; 
-            font-weight: 600 !important;
-            padding: 12px 24px !important;
-            border: none !important;
-            box-shadow: 0 4px 6px rgba(10, 147, 150, 0.3) !important;
-            transition: all 0.3s ease !important;
-        }
-        .stButton>button:hover { 
-            box-shadow: 0 6px 12px rgba(10, 147, 150, 0.4) !important;
-            transform: translateY(-1px);
-        }
-        
-        /* Audio Player Styling */
-        .stAudio { border-radius: 12px; overflow: hidden; }
-        
-        /* Transcript & Report Boxes */
-        .custom-box {
-            background: white;
-            padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-            margin-bottom: 15px;
-            border: 1px solid #edf2f7;
-        }
-        
-        /* Footer */
-        .footer { 
-            text-align: center; 
-            color: #a0aec0; 
-            font-size: 0.8rem; 
-            padding: 40px 0 20px; 
-            border-top: 1px solid #e2e8f0; 
-            margin-top: 50px;
-        }
-    </style>
-""", unsafe_allow_html=True)
-
-# Load API Keys
+# 1. Load the API key silently from the .env file
 load_dotenv()
 groq_key = os.getenv("GROQ_API_KEY")
 
-# ==========================================
-# 2. PROFESSIONAL HEADER
-# ==========================================
-col_logo, col_title = st.columns([1, 8])
+# 2. Force the Medical Look & Hide the Sidebar
+st.set_page_config(page_title="Privacy-First AI Scribe", layout="wide", page_icon="🩺")
 
-with col_logo:
-    try:
-        st.image("logo.png", width=70)
-    except:
-        st.markdown("<div style='font-size:40px;'>🩺</div>", unsafe_allow_html=True)
+st.markdown("""
+    <style>
+    section[data-testid="stSidebar"] { display: none; }
+    .stApp { background-color: #ffffff; color: #333333; }
+    h1 { color: #005f73; font-family: 'Helvetica Neue', sans-serif; font-weight: bold; }
+    .stButton>button { background-color: #0a9396 !important; color: white !important; border-radius: 5px; font-weight: bold; }
+    </style>
+""", unsafe_allow_html=True)
 
-with col_title:
-    st.title("MedScribe")
-    st.markdown("**Privacy-First AI Medical Scribe**")
-
-st.markdown("---")
-
-# ==========================================
-# 3. INTRO & FEATURE CARDS
-# ==========================================
-st.markdown("Automate clinical documentation with 100% local privacy. Transcribe, code, and generate reports in seconds.")
-
-st.subheader("✨ Key Features")
-col1, col2, col3 = st.columns(3)
-
-with col1:
-    st.markdown("""
-    <div class="feature-card">
-        <h3>🔒 Local-First Privacy</h3>
-        <p>Audio never leaves your device. HIPAA-compliant transcription using Faster-Whisper.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-with col2:
-    st.markdown("""
-    <div class="feature-card">
-        <h3>💰 Auto ICD-10 Coding</h3>
-        <p>AI extracts billable medical codes automatically, reducing administrative burden.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-with col3:
-    st.markdown("""
-    <div class="feature-card">
-        <h3>🏥 EHR Ready</h3>
-        <p>Export to HL7 FHIR format for seamless integration with Epic, Cerner, and more.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
+# 3. Add the Title and Intro
+st.title("🩺 Privacy-First AI Medical Scribe")
+st.markdown("Upload a patient consultation audio file or record live. The AI will transcribe, analyze, and generate reports **100% locally** (except the final LLM generation).")
 st.divider()
 
-# ==========================================
-# 4. AUDIO INPUT SECTION
-# ==========================================
+# 4. Audio Input (Quick Load, Upload, or Record)
 st.subheader("🎙️ Patient Consultation Input")
 
-# Demo Cases Dropdown
+st.markdown("**⚡ Quick Load Demo Cases (For Presentation)**")
 demo_files = {
     "Case 1: General (Fever & Nausea)": "test_cases/case1_general_fever.mp3",
     "Case 2: Cardiology (Chest Pain)": "test_cases/case2_cardiology_chest_pain.mp3",
@@ -162,47 +42,49 @@ demo_files = {
 }
 
 selected_demo = st.selectbox("Select a pre-recorded scenario:", ["None"] + list(demo_files.keys()))
-demo_audio_file = None
 
+demo_audio_file = None
 if selected_demo != "None" and os.path.exists(demo_files[selected_demo]):
     with open(demo_files[selected_demo], "rb") as f:
         demo_audio_file = f.read()
-    st.success(f"✅ Loaded: {selected_demo}")
+    st.success(f"Loaded: {selected_demo}")
 
 st.divider()
-col_upload, col_record = st.columns(2)
+st.markdown("**Or use your own audio:**")
+col1, col2 = st.columns(2)
 
-with col_upload:
-    uploaded_file = st.file_uploader("Upload Audio (.wav, .mp3)", type=["wav", "mp3"], key="upload")
+with col1:
+    uploaded_file = st.file_uploader("Upload .wav or .mp3", type=["wav", "mp3"], key="upload")
 
-with col_record:
-    recorded_file = st.audio_input("Record Live Consultation", key="record")
+with col2:
+    recorded_file = st.audio_input("Record a conversation", key="record")
 
-# Determine audio source
+# Determine which input to use (Priority: Demo > Upload > Record)
 if demo_audio_file is not None:
     audio_file = demo_audio_file
 elif uploaded_file is not None:
     audio_file = uploaded_file
-    st.success("✅ File uploaded successfully!")
+    st.success("File uploaded successfully!")
 elif recorded_file is not None:
     audio_file = recorded_file
-    st.success("✅ Recording captured!")
+    st.success("Recording captured successfully!")
 else:
     audio_file = None
 
-# ==========================================
-# 5. PROCESSING LOGIC (UNCHANGED CORE)
-# ==========================================
+# 5. Processing Logic
 if audio_file is not None:
     with open("temp_audio.wav", "wb") as f:
-        f.write(audio_file if isinstance(audio_file, bytes) else audio_file.getbuffer())
+        if isinstance(audio_file, bytes):
+            f.write(audio_file)
+        else:
+            f.write(audio_file.getbuffer())
     
     st.audio("temp_audio.wav", format="audio/wav")
 
     if 'playback_start' not in st.session_state:
         st.session_state.playback_start = 0
 
-    if st.button("🚀 Generate Medical Reports", type="primary", use_container_width=True):
+    if st.button("🚀 Generate Medical Reports", type="primary"):
         with st.status("Step 1: Transcribing audio locally...", expanded=True) as status:
             model = WhisperModel("base", device="cpu", compute_type="int8")
             segments, info = model.transcribe("temp_audio.wav", language="en", beam_size=5, vad_filter=False)
@@ -296,7 +178,7 @@ if audio_file is not None:
             status.update(label="✅ Step 4: All Reports Generated!", state="complete", expanded=False)
 
 # ==========================================
-# 6. DISPLAY SECTION (ENHANCED UX)
+# DISPLAY SECTION
 # ==========================================
 if 'reports' in st.session_state:
     reports = st.session_state['reports']
@@ -306,21 +188,9 @@ if 'reports' in st.session_state:
     st.divider()
     st.subheader("📄 Final Reports")
     tab1, tab2, tab3 = st.tabs(["SOAP Note", "Prior Authorization", "Patient Summary"])
-    
-    with tab1: 
-        st.markdown('<div class="custom-box">', unsafe_allow_html=True)
-        st.text_area("Clinical Note", reports["SOAP Note"], height=300, label_visibility="collapsed")
-        st.markdown('</div>', unsafe_allow_html=True)
-        
-    with tab2: 
-        st.markdown('<div class="custom-box">', unsafe_allow_html=True)
-        st.text_area("Insurance Letter", reports["Prior Authorization"], height=300, label_visibility="collapsed")
-        st.markdown('</div>', unsafe_allow_html=True)
-        
-    with tab3: 
-        st.markdown('<div class="custom-box">', unsafe_allow_html=True)
-        st.text_area("Patient Handout", reports["Patient Summary"], height=300, label_visibility="collapsed")
-        st.markdown('</div>', unsafe_allow_html=True)
+    with tab1: st.text_area("Clinical Note", reports["SOAP Note"], height=300)
+    with tab2: st.text_area("Insurance Letter", reports["Prior Authorization"], height=300)
+    with tab3: st.text_area("Patient Handout", reports["Patient Summary"], height=300)
 
     st.divider()
     st.subheader("🔍 Verification: Click-to-Source Transcript")
@@ -370,7 +240,7 @@ if 'reports' in st.session_state:
         st.markdown("**🏥 EHR Integration (HL7 FHIR)**")
         st.caption("Exports structured clinical data in the standard format used by Epic, Cerner, and Athenahealth.")
         fhir_json = generate_fhir_bundle(entities)
-        st.download_button(label="📥 Download FHIR JSON for EHR", data=fhir_json, file_name=f"FHIR_Encounter_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json", mime="application/json", type="secondary", use_container_width=True)
+        st.download_button(label="📥 Download FHIR JSON for EHR", data=fhir_json, file_name=f"FHIR_Encounter_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json", mime="application/json", type="secondary")
         
     with col2:
         st.markdown("**📄 Human-Readable Reports**")
@@ -394,17 +264,17 @@ if 'reports' in st.session_state:
             return bytes(pdf.output())
 
         pdf_bytes = create_medical_pdf(reports)
-        st.download_button(label="📥 Download All Reports as PDF", data=pdf_bytes, file_name=f"Medical_Report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf", mime="application/pdf", type="primary", use_container_width=True)
+        st.download_button(label="📥 Download All Reports as PDF", data=pdf_bytes, file_name=f"Medical_Report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf", mime="application/pdf", type="primary")
 
 # ==========================================
-# 7. FOOTER
+# PROFESSIONAL FOOTER & DISCLAIMER
 # ==========================================
 st.markdown("---")
 st.markdown(
     """
-    <div class="footer">
+    <div style="text-align: center; color: #888888; font-size: 12px; padding: 20px;">
         <p><strong>🔒 Privacy & Compliance Notice:</strong> Audio transcription and entity extraction are processed 100% locally on this device using Faster-Whisper. No patient audio data is transmitted to external servers. LLM report generation utilizes secure, ephemeral API calls. This tool is intended for administrative assistance and should be verified by a licensed healthcare professional.</p>
-        <p>© 2024 MedScribe. Built for secure clinical workflows.</p>
+        <p>© 2024 Privacy-First AI Medical Scribe. Built for secure clinical workflows.</p>
     </div>
     """, 
     unsafe_allow_html=True
