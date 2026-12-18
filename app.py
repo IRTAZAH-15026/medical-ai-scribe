@@ -26,7 +26,7 @@ st.markdown("""
 
 # 3. Add the Title and Intro
 st.title("🩺 Privacy-First AI Medical Scribe")
-st.markdown("Upload a patient consultation audio file or record live. The AI will transcribe, analyze, and generate reports **100% locally** (except the final LLM generation).")
+st.markdown("Upload a consultation audio file or record live. Transcription runs **locally**; entity extraction and report drafting send transcript text to the Groq cloud API. Demo only — use synthetic or consented audio, not real patient data.")
 st.divider()
 
 # 4. Audio Input (Quick Load, Upload, or Record)
@@ -213,13 +213,15 @@ if 'reports' in st.session_state:
     
     def generate_fhir_bundle(entities_data):
         bundle = {"resourceType": "Bundle", "type": "collection", "id": "medical-scribe-encounter-001", "entry": []}
-        bundle["entry"].append({"resource": {"resourceType": "Patient", "id": "patient-001", "name": [{"use": "official", "family": "Doe", "given": ["John"]}]}})
+        bundle["entry"].append({"resource": {"resourceType": "Patient", "id": "patient-001", "name": [{"use": "official", "family": "Demo", "given": ["Synthetic"]}]}})
         
         symptoms = entities_data.get("symptoms", [])
         codes = entities_data.get("icd10_codes", [])
         
         for i, symptom in enumerate(symptoms):
-            icd_code, icd_display = "R50.9", "Fever, unspecified"
+            # Never invent a code: only use an LLM-suggested code if present,
+            # otherwise export the symptom as uncoded text for clinician review.
+            icd_code, icd_display = None, None
             if i < len(codes) and ":" in str(codes[i]):
                 parts = str(codes[i]).split(":", 1)
                 icd_code, icd_display = parts[0].strip(), parts[1].strip()
@@ -229,7 +231,7 @@ if 'reports' in st.session_state:
                     "resourceType": "Condition",
                     "id": f"condition-{i}",
                     "clinicalStatus": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "active"}]},
-                    "code": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10", "code": icd_code, "display": icd_display}], "text": symptom},
+                    "code": ({"coding": [{"system": "http://hl7.org/fhir/sid/icd-10", "code": icd_code, "display": icd_display}], "text": symptom} if icd_code else {"text": symptom}),
                     "subject": {"reference": "Patient/patient-001"}
                 }
             })
@@ -237,10 +239,10 @@ if 'reports' in st.session_state:
 
     col1, col2 = st.columns(2)
     with col1:
-        st.markdown("**🏥 EHR Integration (HL7 FHIR)**")
-        st.caption("Exports structured clinical data in the standard format used by Epic, Cerner, and Athenahealth.")
+        st.markdown("**🏥 FHIR-shaped JSON (demo)**")
+        st.caption("Downloads demo JSON shaped like HL7 FHIR. Not validated and not connected to any EHR.")
         fhir_json = generate_fhir_bundle(entities)
-        st.download_button(label="📥 Download FHIR JSON for EHR", data=fhir_json, file_name=f"FHIR_Encounter_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json", mime="application/json", type="secondary")
+        st.download_button(label="📥 Download FHIR-shaped JSON (demo)", data=fhir_json, file_name=f"FHIR_Encounter_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json", mime="application/json", type="secondary")
         
     with col2:
         st.markdown("**📄 Human-Readable Reports**")
@@ -275,7 +277,7 @@ st.markdown("---")
 st.markdown(
     """
     <div style="text-align: center; color: #888888; font-size: 12px; padding: 20px;">
-        <p><strong>🔒 Privacy & Compliance Notice:</strong> Audio transcription and entity extraction are processed 100% locally on this device using Faster-Whisper. No patient audio data is transmitted to external servers. LLM report generation utilizes secure, ephemeral API calls. This tool is intended for administrative assistance and should be verified by a licensed healthcare professional.</p>
+        <p><strong>🔒 Privacy Notice:</strong> Audio transcription runs locally on this device using Faster-Whisper; the audio file is not uploaded. Entity extraction and report drafting send transcript text to the Groq cloud API. This is a student demo — use synthetic or consented audio only, never real patient data. All output must be reviewed and corrected by a licensed healthcare professional.</p>
         <p>© 2024 Privacy-First AI Medical Scribe. Built for secure clinical workflows.</p>
     </div>
     """, 
